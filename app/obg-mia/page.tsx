@@ -1,0 +1,332 @@
+import type { Metadata } from "next";
+import Script from "next/script";
+import { RodapeInstitucional } from "@/components/rodape-institucional";
+import { greennOneClickScript } from "@/lib/greenn-upsell";
+
+export const metadata: Metadata = {
+  title: "Processando sua compra | MIA | Michelly Silveira",
+  robots: "noindex, nofollow",
+};
+
+// UPSELL DA MIA ("Minha Paciente") — cópia do layout da /obg-mmf (2026-12-01).
+// É pra cá que a Greenn manda quem acabou de comprar a MIA (html_page_url do
+// upsell 8072).
+//
+// ─── Integração Greenn: upsell NOVO (link one-click) ────────────────────────
+// Diferente da /obg-mmf, aqui não há upsell.js nem botão data-greenn-upsell.
+// O botão é um link pra página one-click da Greenn, que confirma a compra em um
+// clique. Ver greennOneClickScript em lib/greenn-upsell.ts.
+// Consultado na API (apipay.greenn.com.br/api/upsell/8072/metas) em 2026-12-01:
+//   8072 = "Minha Paciente" → produto 209366, oferta 8K8o9T (R$ 769, até 12x
+//          com juros).
+const GREENN_ONE_CLICK_URL = "https://payfast.greenn.com.br/one-click/8072";
+
+// Recusa: mesmo destino do "não quero a oferta" da página one-click da Greenn
+// quando não há link de recusa/obrigado cadastrado no upsell — o obrigado do
+// produto, com s_id/token da compra (o script repassa os parâmetros).
+const DECLINE_URL = "https://payfast.greenn.com.br/209366/obrigado?up_id=8072";
+
+// Checkout normal (cartão, até 12x) da mesma oferta, pra quem comprou a MIA no
+// Pix e quer parcelar o Minha Paciente.
+const PIX_RECOVERY_CHECKOUT_URL = "https://payfast.greenn.com.br/209366/offer/8K8o9T?ch_id=144651";
+
+// Player Vturb — VSL do upsell da MIA ("Minha Paciente"), 3:4.
+const VTURB_PLAYER_ID = "vid-6b0f23cb3303958fa413291c";
+const VTURB_PLAYER_SRC =
+  "https://scripts.converteai.net/9209a5ac-0a42-43b5-9c1f-7d310e9d3d33/players/6b0f23cb3303958fa413291c/v4/player.js";
+
+// Tudo abaixo do vídeo só aparece aos 09:05 de vídeo assistido: ela fala o
+// preço (R$ 779) entre 09:00 e 09:04 e diz "clica no botão que apareceu aqui
+// embaixo" aos 09:38. Tempos da transcrição da VSL publicada (01/12/2026).
+const REVEAL_AT_SECONDS = 545;
+// Contagem regressiva da faixa do topo — roda desde o carregamento da página
+// 20:00 porque a VSL tem 15:14 e as dúvidas vão até 14:30 — com 15:00 o tempo
+// zerava antes de ela terminar de falar.
+const COUNTDOWN_SECONDS = 1200;
+
+// Preço da oferta: R$ 769 (conferido na API do checkout em 2026-12-01; era
+// R$ 779, que é o valor que ela fala na VSL). Parcela pela fórmula do checkout
+// da Greenn (juros compostos de 3,39% a.m., a mesma taxa que dá 12x de R$ 51,10
+// no MMF de R$ 497): 769 → 12x de R$ 79,06. Bate com o "79 reais por mês" do vídeo.
+const PRECO_PARCELA = "R$ 79,06";
+const PRECO_AVISTA = "R$ 769";
+// Preço "De:" riscado acima do parcelado — a conta que ela faz no vídeo (08:42).
+const PRECO_ANCORA: string | null = "R$ 5.400";
+const PRECO_ANCORA_NOTA = "6 consultas a R$ 900 no consultório";
+
+// O que a compradora leva — na ordem em que a Michelly resume no vídeo (10:04).
+const BENEFICIOS = [
+  "6 Salas de Consulta ao vivo com a Michelly, uma a cada dois meses, durante 1 ano",
+  "Sua pergunta respondida pela Michelly, com o seu histórico da MIA aberto na tela dela",
+  "Seu plano na MIA otimizado na mesma semana, com o que vocês combinaram",
+  "Prioridade no atendimento da equipe: sua mensagem passa na frente",
+  "Todas as Salas gravadas para você rever quantas vezes quiser, por 1 ano",
+];
+
+// Verde de CTA (#16A34A, hover #15803D): verde saturado e escuro o bastante pra
+// texto branco passar em AA em fonte grande. É o verde "de ação" clássico dos
+// testes de botão, e aqui é o único elemento verde-vivo da tela. Formato
+// pílula, como na referência.
+const BTN_PRIMARY_CLASS =
+  "inline-flex w-full sm:w-auto items-center justify-center rounded-full border-0 cursor-pointer font-sans font-bold tracking-wide uppercase transition-all duration-200 ease-out hover:translate-y-[-2px] focus-visible:outline-2 focus-visible:outline-offset-4 bg-[#16A34A] hover:bg-[#15803D] text-white px-8 md:px-12 py-4 md:py-5 text-[16px] md:text-[18px] leading-tight shadow-[0_10px_30px_rgba(22,163,74,0.35)] hover:shadow-[0_14px_38px_rgba(22,163,74,0.45)] focus-visible:outline-[#16A34A]";
+
+// ─── Ícones ─────────────────────────────────────────────────────────────────
+function IconCheck({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+export default function ObgMiaPage() {
+  return (
+    <main className="obg-c bg-white text-texto min-h-screen flex flex-col">
+      {/* ── FAIXA VERMELHA (sticky): aviso + contagem regressiva desde o load ── */}
+      <header className="sticky top-0 z-30 bg-[#E53E2A] text-white">
+        <div className="max-w-[960px] mx-auto px-4 md:px-8 py-2.5 md:py-3 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-10 font-sans">
+          <p className="font-black uppercase tracking-wide text-[13px] md:text-[17px] leading-tight [text-align:center]">
+            <span aria-hidden="true">⚠️</span> Importante: essa página sairá do ar em
+          </p>
+          <div className="flex flex-col items-center leading-none">
+            <span
+              id="obg-c-countdown"
+              className="font-black tabular-nums text-[26px] md:text-[32px] leading-none"
+            >
+              20:00
+            </span>
+            <span className="text-[10px] md:text-[12px] mt-0.5 opacity-90">Minutos e Segundos</span>
+          </div>
+        </div>
+      </header>
+
+      <section className="flex-1 px-4 sm:px-6 py-6 md:py-10">
+        <div className="max-w-[760px] mx-auto flex flex-col items-center gap-5 md:gap-7">
+          {/* ── HEADLINE ── */}
+          <h1 className="animate-fade-up [text-align:center] font-sans font-extrabold text-[24px] md:text-[38px] leading-[1.15] tracking-[-0.01em] text-[#1B1B1B]">
+            Não feche essa página: sua compra da MIA está sendo processada…
+          </h1>
+
+          {/* ── PASSOS (3 caixas) ── */}
+          <ol className="animate-fade-up animate-delay-100 w-full grid grid-cols-3 border-2 border-[#3A3A3A] divide-x-2 divide-[#3A3A3A] font-sans">
+            <li className="bg-[#EBEBEB] px-2 md:px-4 py-3 md:py-5 [text-align:center] text-[12px] md:text-[18px] leading-[1.25]">
+              <span className="block font-bold">
+                <span aria-hidden="true">✅</span> Passo 1:
+              </span>
+              <span className="block">MIA garantida</span>
+            </li>
+            <li className="bg-[#EAFFEA] px-2 md:px-4 py-3 md:py-5 [text-align:center] text-[12px] md:text-[18px] leading-[1.25]">
+              <span className="block font-bold">
+                <span aria-hidden="true">✅</span> Passo 2:
+              </span>
+              <span className="block">Antes de sair, aperte o play</span>
+            </li>
+            <li className="bg-[#EBEBEB] px-2 md:px-4 py-3 md:py-5 [text-align:center] text-[12px] md:text-[18px] leading-[1.25]">
+              <span className="block font-bold">
+                <span aria-hidden="true">⚙️</span> Passo 3:
+              </span>
+              <span className="block">Acesso liberado!</span>
+            </li>
+          </ol>
+
+          {/* ── VÍDEO (3:4, sem moldura) ──
+              O player.js da Vturb limita o próprio player a 400px em telas acima de
+              450px (vídeo vertical). A moldura acompanha esse limite e não tem fundo
+              preto, senão sobra uma faixa preta dos lados do vídeo. */}
+          <div className="animate-fade-up animate-delay-200 w-full min-[451px]:max-w-[400px] mx-auto overflow-hidden">
+            {/* @ts-expect-error — custom element do Vturb */}
+            <vturb-smartplayer
+              id={VTURB_PLAYER_ID}
+              style={{ display: "block", margin: "0 auto", width: "100%" }}
+            >
+              <div
+                className="vturb-player-placeholder"
+                style={{
+                  position: "relative",
+                  width: "100%",
+                  padding: "133.33333333333331% 0 0",
+                  zIndex: 0,
+                  backgroundColor: "black",
+                }}
+              />
+              {/* @ts-expect-error — custom element do Vturb */}
+            </vturb-smartplayer>
+          </div>
+
+          {/* ── BLOCO COM DELAY (09:05): oferta + Pix + recusa ── */}
+          <div
+            id="obg-c-offer"
+            data-revealed="false"
+            aria-live="polite"
+            className="group w-full"
+          >
+            <div className="hidden group-data-[revealed=true]:flex flex-col items-center gap-6 md:gap-8 animate-fade-up">
+              {/* Card branco da oferta */}
+              <div className="w-full rounded-lg bg-white border border-[#E5E5E5] shadow-[0_6px_24px_rgba(0,0,0,0.12)] px-5 md:px-10 py-7 md:py-10 flex flex-col items-center gap-5 md:gap-6 font-sans [text-align:center]">
+                <h2 className="font-bold uppercase text-[19px] md:text-[24px] leading-[1.25] text-[#1B1B1B] max-w-[520px]">
+                  Seja minha paciente por 1 ano
+                  <br />
+                  <span className="block mt-2 font-semibold normal-case text-[16px] md:text-[19px]">
+                    Programa Minha Paciente: 6 Salas de Consulta ao vivo com a Michelly
+                  </span>
+                </h2>
+
+                <div className="flex flex-col items-center gap-1">
+                  {PRECO_ANCORA && (
+                    <p className="font-bold text-[20px] md:text-[26px] text-[#E0524A]">
+                      De: <span className="line-through">{PRECO_ANCORA}</span>
+                      <span className="block font-normal text-[13px] md:text-[15px] text-[#1B1B1B]">
+                        ({PRECO_ANCORA_NOTA})
+                      </span>
+                    </p>
+                  )}
+                  <p className="text-[17px] md:text-[20px] text-[#1B1B1B]">Por: 12x de</p>
+                  <p className="font-black text-[44px] md:text-[60px] leading-none text-[#3D8B93] tracking-[-0.02em]">
+                    {PRECO_PARCELA}
+                  </p>
+                  <p className="text-[15px] md:text-[18px] text-[#1B1B1B] mt-1">
+                    ou {PRECO_AVISTA} à vista.
+                  </p>
+                </div>
+
+                {/* Botão de compra: link pra página one-click da Greenn */}
+                <div className="w-full flex justify-center">
+                  <a data-mff-one-click="" href={GREENN_ONE_CLICK_URL} className={BTN_PRIMARY_CLASS}>
+                    <span>Quero ser paciente da Michelly</span>
+                  </a>
+                </div>
+                <p className="-mt-2 text-[13px] md:text-[15px] leading-[1.4] text-[#1B1B1B]">
+                  É um clique só. Você não precisa digitar nada de novo.
+                </p>
+
+                <div className="w-full flex flex-col items-center gap-3">
+                  <p className="font-bold text-[17px] md:text-[20px] text-[#1B1B1B]">
+                    Garanta sua vaga desta semana e tenha:
+                  </p>
+                  <ul className="w-full max-w-[560px] flex flex-col gap-2 text-left text-[14px] md:text-[16px] leading-[1.4] text-[#1B1B1B]">
+                    {BENEFICIOS.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <span className="mt-[3px] inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] bg-[#16A34A] text-white">
+                          <IconCheck className="w-3 h-3" />
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Recuperação de Pix */}
+                <div className="w-full flex flex-col items-center gap-4 pt-2">
+                  <p className="font-semibold text-[16px] md:text-[19px] leading-[1.35] text-[#1B1B1B] max-w-[520px]">
+                    Comprou a MIA no Pix e quer parcelar o Minha Paciente no cartão?
+                    Aperte no botão abaixo
+                  </p>
+                  <a
+                    data-mff-checkout-link=""
+                    href={PIX_RECOVERY_CHECKOUT_URL}
+                    className="inline-flex w-full sm:w-auto items-center justify-center rounded-full bg-[#3D8B93] hover:bg-[#33767D] text-white font-bold uppercase tracking-wide px-8 md:px-12 py-4 md:py-5 text-[16px] md:text-[18px] leading-tight transition-colors"
+                  >
+                    Quero parcelar
+                  </a>
+                  <p className="text-[13px] md:text-[15px] leading-[1.5] text-[#1B1B1B] max-w-[420px]">
+                    São só 10 vagas para pacientes novas por semana, e esse valor existe
+                    só nesta página, enquanto o tempo lá em cima não zerar.
+                  </p>
+                </div>
+              </div>
+
+              {/* Recusa — segue pro obrigado da Greenn com os dados da compra */}
+              <a
+                data-mff-decline=""
+                href={DECLINE_URL}
+                className="inline-flex items-center justify-center rounded-full bg-[#E0524A] hover:bg-[#C9453E] text-white font-sans font-bold px-7 md:px-9 py-3.5 md:py-4 text-[15px] md:text-[17px] leading-tight [text-align:center] transition-colors"
+              >
+                Não, vou seguir só com a MIA.
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Rodapé escuro, sempre visível (como na referência). */}
+      <RodapeInstitucional
+        tema="marrom"
+        // Esta página vende acompanhamento nutricional — o disclaimer padrão
+        // ("não substitui acompanhamento ... nutricional individualizado") se
+        // contradiria com a oferta. Versão sem essa parte, só aqui.
+        disclaimer="Este produto não substitui acompanhamento médico. Resultados variam de pessoa para pessoa."
+      />
+
+      {/* Player Vturb */}
+      <Script id={`vturb-${VTURB_PLAYER_ID}`} src={VTURB_PLAYER_SRC} strategy="afterInteractive" />
+
+      {/* Contagem regressiva de 15:00 desde o carregamento + reveal da oferta
+          aos 09:05 de vídeo. ?preview=1 revela tudo imediatamente (só pra
+          conferir layout). */}
+      <Script id="obg-c-reveal" strategy="afterInteractive">
+        {`(function(){
+  var PLAYER_ID = ${JSON.stringify(VTURB_PLAYER_ID)};
+  var AT = ${REVEAL_AT_SECONDS};
+  var COUNTDOWN = ${COUNTDOWN_SECONDS};
+  var IDS = ["obg-c-offer"];
+  var revealed = false;
+
+  function getCurrentTime(){
+    var el = document.getElementById(PLAYER_ID);
+    if (!el) return null;
+    if (typeof el.currentTime === "number") return el.currentTime;
+    if (typeof el.getCurrentTime === "function") {
+      try { var t = el.getCurrentTime(); if (typeof t === "number") return t; } catch(e){}
+    }
+    try {
+      var sr = el.shadowRoot;
+      if (sr) { var v = sr.querySelector("video"); if (v && typeof v.currentTime === "number") return v.currentTime; }
+    } catch(e){}
+    var v2 = el.querySelector ? el.querySelector("video") : null;
+    if (v2 && typeof v2.currentTime === "number") return v2.currentTime;
+    return null;
+  }
+
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function startCountdown(){
+    var out = document.getElementById("obg-c-countdown");
+    if (!out) return;
+    var end = Date.now() + COUNTDOWN * 1000;
+    function tick(){
+      var left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      out.textContent = pad(Math.floor(left / 60)) + ":" + pad(left % 60);
+      if (left <= 0) clearInterval(cv);
+    }
+    tick();
+    var cv = setInterval(tick, 1000);
+  }
+
+  function revealAll(){
+    if (revealed) return;
+    revealed = true;
+    for (var i = 0; i < IDS.length; i++) {
+      var node = document.getElementById(IDS[i]);
+      if (node) { node.setAttribute("data-revealed", "true"); node.setAttribute("aria-hidden", "false"); }
+    }
+  }
+
+  startCountdown();
+
+  // ?preview=1 → revela tudo na hora (conferência de layout; não usar em tráfego).
+  if (/[?&]preview=1(&|$)/.test(location.search)) { revealAll(); return; }
+
+  var iv = setInterval(function(){
+    var t = getCurrentTime();
+    if (typeof t === "number" && t >= AT) { revealAll(); clearInterval(iv); }
+  }, 1000);
+})();`}
+      </Script>
+
+      {/* Repassa token/s_id/ch_id da compra e as UTMs pros links da Greenn —
+          ver greennOneClickScript em lib/greenn-upsell.ts. */}
+      <Script id="greenn-one-click" strategy="afterInteractive">
+        {greennOneClickScript()}
+      </Script>
+    </main>
+  );
+}
