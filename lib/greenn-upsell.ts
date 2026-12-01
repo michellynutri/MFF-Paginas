@@ -122,3 +122,58 @@ export function greennUpsellScript() {
   loadGreenn();
 })(window, document);`;
 }
+
+// ─── Upsell NOVO da Greenn (link /one-click/<id>) ────────────────────────────
+// Desde dez/2026 o upsell cadastrado como "new_upsell" não usa mais o upsell.js
+// nem botão com data-greenn-upsell: o botão da nossa página é um link comum pra
+// https://payfast.greenn.com.br/one-click/<id>, e é a página da Greenn que
+// confirma a compra em um clique (e deixa escolher as parcelas).
+//
+// Lido no código da página one-click em 2026-12-01: ela identifica a compradora
+// por `token`, `s_id` e `ch_id` na URL e, se não vierem, pelo cookie
+// `greenn_upsell_session` do domínio da Greenn. A Greenn manda a compradora pra
+// nossa página com esses parâmetros, então este script só os repassa:
+//   a[data-mff-one-click]      → ganha token/s_id/ch_id + UTMs da sessão
+//   a[data-mff-decline]        → ganha token/s_id/ch_id (recusa; segue pro obrigado)
+//   a[data-mff-checkout-link]  → ganha só as UTMs (checkout normal, ex.: parcelar)
+export function greennOneClickScript() {
+  return `(function (w, d) {
+  var UTM_KEYS = ${JSON.stringify(UTM_KEYS)};
+  var COOKIE = ${JSON.stringify(UTM_COOKIE)};
+  var SALE_KEYS = ["token", "s_id", "ch_id"];
+  var params = new URLSearchParams(w.location.search);
+
+  function fromUrl() {
+    var o = {}, any = false;
+    UTM_KEYS.forEach(function (k) { var v = params.get(k); if (v) { o[k] = v; any = true; } });
+    if (!any) return null;
+    if (Object.keys(o).length === 1 && o.utm_source === "direto") return null;
+    return o;
+  }
+  function fromCookie() {
+    try {
+      var m = d.cookie.match(new RegExp("(?:^|; )" + COOKIE + "=([^;]*)"));
+      if (!m) return null;
+      var o = JSON.parse(decodeURIComponent(m[1]));
+      return o && typeof o === "object" ? o : null;
+    } catch (e) { return null; }
+  }
+  var utms = fromUrl() || fromCookie() || {};
+
+  function stamp(a, sale, withUtm) {
+    try {
+      var u = new URL(a.getAttribute("href"), w.location.href);
+      if (sale) SALE_KEYS.forEach(function (k) {
+        var v = params.get(k);
+        if (v && !u.searchParams.has(k)) u.searchParams.set(k, v);
+      });
+      if (withUtm) UTM_KEYS.forEach(function (k) { if (utms[k]) u.searchParams.set(k, utms[k]); });
+      a.setAttribute("href", u.toString());
+    } catch (e) {}
+  }
+
+  d.querySelectorAll("a[data-mff-one-click]").forEach(function (a) { stamp(a, true, true); });
+  d.querySelectorAll("a[data-mff-decline]").forEach(function (a) { stamp(a, true, false); });
+  d.querySelectorAll("a[data-mff-checkout-link]").forEach(function (a) { stamp(a, false, true); });
+})(window, document);`;
+}
