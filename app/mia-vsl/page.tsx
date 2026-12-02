@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FaixaBlackFriday } from "./_components/FaixaBlackFriday";
+import { FaixaVagas } from "./_components/FaixaVagas";
 import { FaixaSaiDoAr } from "./_components/FaixaSaiDoAr";
 import { PlayerMia } from "./_components/PlayerMia";
 
@@ -27,8 +27,8 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <main className="min-h-[100svh] bg-[#F9F9F9] text-texto">
-      {/* troca a faixa preta pela de Black Friday quando o botão da Vturb abre */}
-      <FaixaBlackFriday />
+      {/* troca a faixa preta pela de vagas/prazo quando o botão da Vturb abre */}
+      <FaixaVagas />
       <FaixaSaiDoAr />
       <PlayerMia />
     </main>

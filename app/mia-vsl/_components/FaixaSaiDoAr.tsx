@@ -4,8 +4,8 @@
 // de pintar, então nunca aparece a data do build nem um espaço vazio. A página
 // é estática: o servidor deixa o texto sem data e o cliente completa (por isso
 // o suppressHydrationWarning).
-// Quando o botão da Vturb abre, a FaixaBlackFriday põe a classe `bf-aberta`
-// no <html> e esta faixa some (regra de CSS lá), ficando a amarela no lugar.
+// Quando o botão da Vturb abre, a FaixaVagas põe a classe `bf-aberta` no
+// <html> e esta faixa some (regra de CSS lá), ficando a de vagas no lugar.
 export function FaixaSaiDoAr() {
   return (
     <div className="faixa-sai-do-ar bg-black text-white">
