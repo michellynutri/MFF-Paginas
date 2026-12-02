@@ -3,8 +3,12 @@
 import { useEffect } from "react";
 
 type Props = {
-  /** vai pro checkout como ?variante=... (ex.: "mmf-vsl-h1", "vsl-v03") */
-  variante: string;
+  /**
+   * vai pro checkout como ?variante=... (ex.: "mmf-vsl-h1", "vsl-v03").
+   * Sem ela (upsell /obg-mia, link /one-click da Greenn) nada é acrescentado:
+   * o link leva só a query da página (token/s_id/ch_id da venda) e as UTMs.
+   */
+  variante?: string;
 };
 
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
@@ -67,7 +71,7 @@ function navegar(destino: string) {
   }
   setTimeout(ir, ESPERA_GTM_MS);
 }
-function montarUrl(href: string, variante: string) {
+function montarUrl(href: string, variante?: string) {
   const url = new URL(href);
   const daPagina = new URLSearchParams(window.location.search);
   daPagina.forEach((value, key) => url.searchParams.set(key, value));
@@ -100,7 +104,7 @@ function montarUrl(href: string, variante: string) {
     if (sck.length > 0) url.searchParams.set("sck", sck.join("|"));
   }
 
-  url.searchParams.set("variante", variante);
+  if (variante) url.searchParams.set("variante", variante);
   return url.toString();
 }
 

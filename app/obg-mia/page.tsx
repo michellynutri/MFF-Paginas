@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { RodapeInstitucional } from "@/components/rodape-institucional";
+import { VturbCheckoutUtm } from "@/components/vturb-checkout-utm";
 import { greennOneClickScript } from "@/lib/greenn-upsell";
 
 export const metadata: Metadata = {
@@ -324,6 +325,9 @@ export default function ObgMiaPage() {
 
       {/* Repassa token/s_id/ch_id da compra e as UTMs pros links da Greenn —
           ver greennOneClickScript em lib/greenn-upsell.ts. */}
+      {/* Botão configurado no painel da Vturb (dentro do vídeo): mesma aba,
+          token/s_id/ch_id da venda + UTMs da sessão, e avisa o GTM. */}
+      <VturbCheckoutUtm />
       <Script id="greenn-one-click" strategy="afterInteractive">
         {greennOneClickScript()}
       </Script>
