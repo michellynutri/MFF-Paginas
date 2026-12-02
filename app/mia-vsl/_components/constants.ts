@@ -13,10 +13,12 @@ export const VTURB_ACCOUNT_ID = "9209a5ac-0a42-43b5-9c1f-7d310e9d3d33";
 // VturbCheckoutUtm, que leva UTMs + variante na mesma aba).
 export const VARIANTE = "mia-vsl";
 
-// Faixa "Condição Especial de Black Friday" (08/11/2026): aparece no topo da
-// página quando o botão da Vturb abre dentro do vídeo (ver FaixaBlackFriday).
-// BF_PITCH_SECONDS é só a RESERVA, caso a faixa não enxergue o botão no DOM:
-// tem que ser o mesmo segundo do botão no painel da Vturb (hoje 1968, lido do
-// player.js em 08/11). Mudou no painel → mudar aqui. 0 desliga a reserva.
-export const BF_FAIXA_TEXTO = "Último dia condição especial de Black Friday";
-export const BF_PITCH_SECONDS = 1968;
+// Segundo em que o botão da Vturb abre dentro do vídeo. A faixa de urgência
+// do topo (FaixaVagas) aparece junto com ele; este número é só a RESERVA, caso
+// a faixa não enxergue o botão no DOM: tem que ser o mesmo segundo do botão no
+// painel da Vturb. Mudou no painel → mudar aqui. 0 desliga a reserva.
+// 02/12/2026: botão adiantado de 1968 (32:48) pra 1925 (32:05) — logo depois
+// do preço ("12 parcelinhas de R$ 30 ou R$ 297 à vista" termina em 32:02 e
+// "Isso mesmo, meu amor, só isso" em 32:04). Havia perda entre o preço e o
+// botão.
+export const PITCH_SECONDS = 1925;
