@@ -17,8 +17,8 @@ export const VARIANTE = "mia-vsl";
 // do topo (FaixaVagas) aparece junto com ele; este número é só a RESERVA, caso
 // a faixa não enxergue o botão no DOM: tem que ser o mesmo segundo do botão no
 // painel da Vturb. Mudou no painel → mudar aqui. 0 desliga a reserva.
-// 02/12/2026: botão adiantado de 1968 (32:48) pra 1925 (32:05) — logo depois
-// do preço ("12 parcelinhas de R$ 30 ou R$ 297 à vista" termina em 32:02 e
-// "Isso mesmo, meu amor, só isso" em 32:04). Havia perda entre o preço e o
-// botão.
-export const PITCH_SECONDS = 1925;
+// 02/12/2026: ficou em 1925 (32:05) por algumas horas, contando que o botão
+// seria adiantado no painel; conferido no ar, o botão segue em 1968 (32:48,
+// na fala "Agora vai aparecer um botão") e a faixa abria 43 s antes dele.
+// Voltou pra 1968. Se o botão for adiantado no painel, mudar aqui junto.
+export const PITCH_SECONDS = 1968;
